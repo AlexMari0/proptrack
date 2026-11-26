@@ -1,11 +1,8 @@
 import type { User } from '@/types/auth'
 import type { Tenant, TenantListResponse } from '@/types/tenant'
 
-/** Class-level abilities, as `abilities` on the authenticated user (ADR 0003). */
-export type Abilities = Record<string, Record<string, boolean>>
-
-/** The authenticated user as `/auth/me` returns it, `abilities` included. */
-export type UserFixture = User & { abilities: Abilities }
+/** The authenticated user as `/auth/me` returns it. */
+export type UserFixture = User
 
 /** An Owner, with the abilities the API's policies give an Owner. */
 export function anOwner(overrides: Partial<UserFixture> = {}): UserFixture {
@@ -42,6 +39,7 @@ export function aTenant(overrides: Partial<Tenant> = {}): Tenant {
     active_contract: null,
     created_at: '2026-01-15T09:00:00+07:00',
     updated_at: '2026-01-15T09:00:00+07:00',
+    can: { update: true, delete: false },
     ...overrides,
   }
 }

@@ -1,8 +1,16 @@
+/**
+ * Class-level abilities per resource, keyed by policy method name, as the
+ * API's policies decide them (ADR 0003). Read them through
+ * `useResourcePermissions`, never by checking roles.
+ */
+export type Abilities = Partial<Record<string, Partial<Record<string, boolean>>>>
+
 export interface User {
   id: number
   name: string
   email: string
   roles: string[]
+  abilities: Abilities
 }
 
 export interface AuthResponse {
