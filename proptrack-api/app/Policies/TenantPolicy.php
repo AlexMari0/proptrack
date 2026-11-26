@@ -40,10 +40,11 @@ class TenantPolicy
     }
 
     /**
-     * Only admins can delete tenants (data integrity).
+     * Only admins can delete tenants, and only one that has never had a
+     * Contract: deleting would erase its billing history (ADR 0004).
      */
     public function delete(User $user, Tenant $tenant): bool
     {
-        return $user->hasRole('admin');
+        return $user->hasRole('admin') && ! $tenant->contracts()->exists();
     }
 }

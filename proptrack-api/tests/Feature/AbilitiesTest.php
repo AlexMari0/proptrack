@@ -99,14 +99,17 @@ function assertCan($test, User $user, string $path, Model $record, array $expect
         ->assertJsonPath('data.can', $expected);
 }
 
+// Every seeded Tenant and Property has a Contract, so none may be deleted
+// (ADR 0004). DeleteEligibilityTest covers can.delete without one.
+
 test('a Tenant reports whether the user may update or delete it', function () {
-    assertCan($this, $this->admin, 'tenants', $this->tenantA, ['update' => true, 'delete' => true]);
+    assertCan($this, $this->admin, 'tenants', $this->tenantA, ['update' => true, 'delete' => false]);
     assertCan($this, $this->ownerA, 'tenants', $this->tenantA, ['update' => true, 'delete' => false]);
     assertCan($this, $this->agent, 'tenants', $this->tenantA, ['update' => false, 'delete' => false]);
 });
 
 test('a Property reports what the user may do with it and its photos', function () {
-    $all = ['update' => true, 'delete' => true, 'uploadPhoto' => true, 'deletePhoto' => true];
+    $all = ['update' => true, 'delete' => false, 'uploadPhoto' => true, 'deletePhoto' => true];
     $none = ['update' => false, 'delete' => false, 'uploadPhoto' => false, 'deletePhoto' => false];
 
     assertCan($this, $this->admin, 'properties', $this->propertyA, $all);
