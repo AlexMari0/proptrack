@@ -26,7 +26,7 @@ class PaymentConfirmed implements ShouldBroadcast
     public function __construct(Invoice $invoice)
     {
         $invoice->loadMissing(['contract', 'tenant', 'property']);
-        $this->invoice = (new InvoiceResource($invoice))->resolve();
+        $this->invoice = (new InvoiceResource($invoice))->toBroadcast();
     }
 
     /**

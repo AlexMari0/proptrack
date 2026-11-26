@@ -38,7 +38,7 @@ class TicketResource extends JsonResource
             'comments'      => TicketCommentResource::collection($this->whenLoaded('comments')),
             'created_at'    => $this->created_at->toIso8601String(),
             'updated_at'    => $this->updated_at->toIso8601String(),
-            'can'           => $this->can($request, ['updateStatus', 'comment']),
+            'can'           => $this->recordCan($request, ['updateStatus', 'comment']),
         ];
     }
 }

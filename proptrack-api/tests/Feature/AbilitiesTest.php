@@ -1,16 +1,10 @@
 <?php
 
 use App\Events\TicketStatusUpdated;
-use App\Models\Contract;
-use App\Models\Invoice;
-use App\Models\Property;
-use App\Models\Tenant;
-use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
-use Spatie\Permission\Models\Role;
 
 /*
  * The API tells the web what the current user may do (ADR 0003):
@@ -23,61 +17,7 @@ use Spatie\Permission\Models\Role;
 
 uses(RefreshDatabase::class);
 
-beforeEach(function () {
-    foreach (['admin', 'owner', 'agent', 'tenant'] as $role) {
-        Role::create(['name' => $role]);
-    }
-
-    $make = function (string $role): User {
-        $user = User::factory()->create();
-        $user->assignRole($role);
-        return $user;
-    };
-
-    $this->admin  = $make('admin');
-    $this->agent  = $make('agent');
-    $this->ownerA = $make('owner');
-    $this->ownerB = $make('owner');
-    $this->tenantUserA = $make('tenant');
-    $this->tenantUserB = $make('tenant');
-
-    // One Portfolio per owner, each with one tenant, contract, invoice and ticket.
-    foreach (['A', 'B'] as $i => $key) {
-        $owner = $this->{"owner{$key}"};
-        $tenantUser = $this->{"tenantUser{$key}"};
-
-        $property = Property::create([
-            'name' => "Kos {$key}", 'address' => "Jl. {$key} No. 1", 'type' => 'kos', 'status' => 'occupied',
-            'latitude' => -6.175, 'longitude' => 106.827, 'monthly_price' => 1500000, 'owner_id' => $owner->id,
-        ]);
-        $tenant = Tenant::create([
-            'user_id' => $tenantUser->id, 'name' => "Tenant {$key}", 'email' => $tenantUser->email,
-            'phone' => '081234567890', 'id_card_number' => "317123456789000{$i}",
-            'emergency_contact_name' => 'Ibu Sari', 'emergency_contact_phone' => '081298765432',
-        ]);
-        $contract = Contract::create([
-            'tenant_id' => $tenant->id, 'property_id' => $property->id, 'start_date' => now()->subMonth(),
-            'end_date' => now()->addYear(), 'monthly_rent' => 1500000, 'deposit_amount' => 3000000,
-            'billing_date' => 5, 'status' => 'active',
-        ]);
-        $invoice = Invoice::create([
-            'contract_id' => $contract->id, 'tenant_id' => $tenant->id, 'property_id' => $property->id,
-            'invoice_number' => "INV-2026-000{$i}", 'status' => 'unpaid', 'amount' => 1500000,
-            'billing_month' => now()->format('Y-m'), 'due_date' => now()->addDays(5),
-        ]);
-        $ticket = Ticket::create([
-            'ticket_number' => "TKT-2026-000{$i}", 'property_id' => $property->id, 'submitted_by_id' => $tenantUser->id,
-            'category' => 'maintenance', 'priority' => 'medium', 'status' => 'open',
-            'title' => 'AC Bocor', 'description' => 'AC bocor di kamar utama.',
-        ]);
-
-        $this->{"property{$key}"} = $property;
-        $this->{"tenant{$key}"}   = $tenant;
-        $this->{"contract{$key}"} = $contract;
-        $this->{"invoice{$key}"}  = $invoice;
-        $this->{"ticket{$key}"}   = $ticket;
-    }
-});
+beforeEach(fn () => seedTwoPortfolios($this));
 
 // ─── abilities on the authenticated user ─────────────────────────────────────
 

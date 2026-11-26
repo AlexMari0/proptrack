@@ -4,7 +4,6 @@ namespace App\Events;
 
 use App\Models\Ticket;
 use App\Http\Resources\TicketResource;
-use Illuminate\Http\Request;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
@@ -27,9 +26,7 @@ class TicketStatusUpdated implements ShouldBroadcast
     public function __construct(Ticket $ticket)
     {
         $ticket->loadMissing(['property', 'submittedBy', 'assignedTo', 'comments']);
-        // Resolved without the acting user's request: the payload reaches other
-        // users, so it must not carry the actor's `can`.
-        $this->ticket = (new TicketResource($ticket))->resolve(new Request());
+        $this->ticket = (new TicketResource($ticket))->toBroadcast();
     }
 
     /**

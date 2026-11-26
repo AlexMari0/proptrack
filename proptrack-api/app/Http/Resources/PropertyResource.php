@@ -43,7 +43,7 @@ class PropertyResource extends JsonResource
             }),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
-            'can' => $this->can($request, ['update', 'delete', 'uploadPhoto', 'deletePhoto']),
+            'can' => $this->recordCan($request, ['update', 'delete', 'uploadPhoto', 'deletePhoto']),
         ];
     }
 }

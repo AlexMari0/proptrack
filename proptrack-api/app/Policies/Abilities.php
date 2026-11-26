@@ -12,8 +12,8 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * What a user may do, as the web reads it (ADR 0003). Every answer comes from
- * the policies, so the web never infers access from role names.
+ * What a user may do, as the web reads it (ADR 0003): the policies' answers,
+ * reported by name. Not a policy itself; it only asks them.
  */
 final class Abilities
 {
@@ -32,6 +32,8 @@ final class Abilities
     ];
 
     /**
+     * The user's class-level abilities per resource: `abilities` on the user.
+     *
      * @return array<string, array<string, bool>>
      */
     public static function of(User $user): array
@@ -39,11 +41,28 @@ final class Abilities
         $abilities = [];
 
         foreach (self::RESOURCES as $resource => [$model, $actions]) {
-            foreach ($actions as $action) {
-                $abilities[$resource][$action] = $user->can($action, $model);
-            }
+            $abilities[$resource] = self::check($user, $actions, $model);
         }
 
         return $abilities;
+    }
+
+    /**
+     * Asks the policy each named ability (a policy method name) about a model
+     * class or record.
+     *
+     * @param  list<string>  $abilities
+     * @param  class-string<Model>|Model  $target
+     * @return array<string, bool>
+     */
+    public static function check(User $user, array $abilities, string|Model $target): array
+    {
+        $answers = [];
+
+        foreach ($abilities as $ability) {
+            $answers[$ability] = $user->can($ability, $target);
+        }
+
+        return $answers;
     }
 }

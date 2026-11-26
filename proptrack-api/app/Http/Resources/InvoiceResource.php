@@ -36,7 +36,7 @@ class InvoiceResource extends JsonResource
             ],
             'created_at'      => $this->created_at?->toIso8601String(),
             'updated_at'      => $this->updated_at?->toIso8601String(),
-            'can'             => $this->can($request, ['send', 'pay']),
+            'can'             => $this->recordCan($request, ['send', 'pay']),
         ];
     }
 }
