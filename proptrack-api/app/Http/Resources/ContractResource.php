@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\ReportsCan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class ContractResource extends JsonResource
 {
+    use ReportsCan;
+
     public function toArray(Request $request): array
     {
         return [
@@ -29,6 +32,7 @@ class ContractResource extends JsonResource
             'terminated_at'  => $this->terminated_at?->toIso8601String(),
             'created_at'     => $this->created_at?->toIso8601String(),
             'updated_at'     => $this->updated_at?->toIso8601String(),
+            'can'            => $this->can($request, ['update', 'terminate']),
         ];
     }
 }

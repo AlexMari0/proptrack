@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Policies\Abilities;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -19,6 +20,7 @@ class UserResource extends JsonResource
             'name' => $this->name,
             'email' => $this->email,
             'roles' => $this->roles->pluck('name')->toArray(),
+            'abilities' => Abilities::of($this->resource),
         ];
     }
 }

@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\ReportsCan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class TicketResource extends JsonResource
 {
+    use ReportsCan;
+
     /**
      * Transform the resource into an array.
      */
@@ -35,6 +38,7 @@ class TicketResource extends JsonResource
             'comments'      => TicketCommentResource::collection($this->whenLoaded('comments')),
             'created_at'    => $this->created_at->toIso8601String(),
             'updated_at'    => $this->updated_at->toIso8601String(),
+            'can'           => $this->can($request, ['updateStatus', 'comment']),
         ];
     }
 }

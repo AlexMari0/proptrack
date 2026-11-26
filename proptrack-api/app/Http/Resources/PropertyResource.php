@@ -2,11 +2,14 @@
 
 namespace App\Http\Resources;
 
+use App\Http\Resources\Concerns\ReportsCan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class PropertyResource extends JsonResource
 {
+    use ReportsCan;
+
     /**
      * Transform the resource into an array.
      *
@@ -40,6 +43,7 @@ class PropertyResource extends JsonResource
             }),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
+            'can' => $this->can($request, ['update', 'delete', 'uploadPhoto', 'deletePhoto']),
         ];
     }
 }
