@@ -9,7 +9,7 @@ A person who owns Properties. An Owner sees and manages only their own Portfolio
 _Avoid_: Landlord, pemilik (in code)
 
 **Portfolio**:
-The Properties one Owner owns, together with their Contracts, Invoices and Tickets.
+The Properties one Owner owns, together with their Contracts, Invoices and Tickets, and the Tenants who rent them or whom that Owner added and who have no Contract yet.
 
 **Agent**:
 Staff who handle Tickets and property listings for every Owner. Agents do not see billing (Contracts or Invoices).
@@ -24,6 +24,12 @@ _Avoid_: Renter, resident, penyewa (in code)
 **Tenant account**:
 The login a Tenant uses to see their own Contracts, Invoices and Tickets. A Tenant has at most one and may have none (for example, a walk-in tenant managed only by the owner).
 _Avoid_: User (when you mean the Tenant)
+
+## Letting
+
+**Contract**:
+The agreement under which one Tenant rents one Property for a fixed period at a monthly rent. It is what Invoices are issued under.
+_Avoid_: Lease, kontrak (in code); "contract" for anything that is not a rental agreement
 
 ## Billing
 
