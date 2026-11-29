@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authService } from '@/services/authService'
+import { rememberPreviousRoute } from '@/ui/record/useListReturn'
 
 /**
  * The app's routes and auth guard on the given history. The app uses web
@@ -89,7 +90,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/tenants/:id',
         name: 'tenant-detail',
-        component: () => import('@/pages/tenants/TenantDetailPage.vue'),
+        component: () => import('@/features/tenants/TenantRecordView.vue'),
         meta: { requiresAuth: true },
       },
       {
@@ -204,6 +205,8 @@ export function createAppRouter(history: RouterHistory) {
       next()
     }
   })
+
+  rememberPreviousRoute(router)
 
   return router
 }

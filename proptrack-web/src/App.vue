@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import AppLayout from '@/layouts/AppLayout.vue'
+import ToastHost from '@/ui/toast/ToastHost.vue'
 
 const route = useRoute()
 
@@ -17,4 +18,5 @@ const useAppLayout = computed(() =>
     <RouterView />
   </AppLayout>
   <RouterView v-else />
+  <ToastHost />
 </template>

@@ -32,6 +32,8 @@ export interface Invoice {
   property: InvoiceProperty
   created_at: string
   updated_at: string
+  /** What the current user may do with this Invoice (ADR 0003). */
+  can: { send: boolean; pay: boolean }
 }
 
 // ─── API Response Shapes ───────────────────────────────────────────────────────
