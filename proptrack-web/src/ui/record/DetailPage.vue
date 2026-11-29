@@ -1,26 +1,29 @@
 <script setup lang="ts" generic="Rec, Draft">
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { BADGE_TONE_CLASS } from '../display'
 import DisplayValue from '../DisplayValue.vue'
 import FieldEditor from '../fields/FieldEditor.vue'
 import { RenderContent } from '../RenderContent'
-import type { RecordActionSpec, RecordFieldSpec, RecordForm, RecordSpec } from './recordSpec'
+import type { CreateSpec } from './createSpec'
+import PageHeader from './PageHeader.vue'
+import type { FieldEditorSpec, PageActionSpec, PageForm, RecordActionSpec, RecordFieldSpec, RecordSpec } from './recordSpec'
 
 /**
- * Renders a record spec for `record`, with distinct loading, load-error and
- * not-found states while there is no record to show. In edit mode the
- * header and main fields are a form over `form`'s draft, submitted by the
- * spec's submit action.
+ * Renders a create spec, or a record spec for `record`.
+ *
+ * In create mode the page is a form over `form`'s draft, submitted by the
+ * spec's submit action. For a record, there are distinct loading,
+ * load-error and not-found states while there is no record to show; in edit
+ * mode the header and main fields are a form over `form`'s draft.
  */
 const props = defineProps<{
-  spec: RecordSpec<Rec, Draft>
-  record: Rec | undefined
-  /** The draft being edited; required in edit mode. */
-  form?: RecordForm<Draft>
-  isLoading: boolean
-  isError: boolean
-  isNotFound: boolean
+  spec: RecordSpec<Rec, Draft> | CreateSpec<Draft>
+  record?: Rec
+  /** The draft being created or edited; required in create and edit modes. */
+  form?: PageForm<Draft>
+  isLoading?: boolean
+  isError?: boolean
+  isNotFound?: boolean
   /** The record's kind in lower case, as in "Couldn't load this tenant". */
   noun: string
   back: { label: string; to: RouteLocationRaw }
@@ -30,24 +33,31 @@ const emit = defineEmits<{ retry: [] }>()
 
 const nounTitle = computed(() => props.noun.charAt(0).toUpperCase() + props.noun.slice(1))
 
-function visibleActions(record: Rec) {
-  return props.spec.header.actions.filter((action) => action.visible(record))
+function visibleActions(spec: RecordSpec<Rec, Draft>, record: Rec): PageActionSpec[] {
+  return spec.header.actions.filter((action) => action.visible(record)).map((action) => pageAction(action, record))
 }
 
-function visibleSections(record: Rec) {
-  return props.spec.sections.filter((section) => section.visible?.(record) ?? true)
+function pageAction(action: RecordActionSpec<Rec>, record: Rec): PageActionSpec {
+  const { id, label, intent } = action
+  switch (action.kind) {
+    case 'link': return { id, label, intent, kind: 'link', to: action.to(record), replace: action.replace }
+    case 'button': return { id, label, intent, kind: 'button', onClick: action.onClick, isPending: action.isPending }
+    case 'submit': return { id, label, intent, kind: 'submit', isPending: action.isPending }
+  }
+}
+
+function visibleSections(spec: RecordSpec<Rec, Draft>, record: Rec) {
+  return spec.sections.filter((section) => section.visible?.(record) ?? true)
 }
 
 const editForm = computed(() => (props.spec.mode === 'edit' ? props.form : undefined))
 
-function fieldClass(field: RecordFieldSpec<Rec, Draft>): string | undefined {
-  return 'type' in field && field.type === 'text' && field.variant ? `field--${field.variant}` : undefined
+function setField(form: PageForm<Draft>, editor: FieldEditorSpec<Draft>, value: string) {
+  form.set(editor.field, value as Draft[typeof editor.field])
 }
 
-const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
-  primary: 'btn-primary',
-  neutral: 'btn-ghost',
-  destructive: 'btn-danger',
+function fieldClass(field: RecordFieldSpec<Rec, Draft>): string | undefined {
+  return 'type' in field && field.type === 'text' && field.variant ? `field--${field.variant}` : undefined
 }
 </script>
 
@@ -58,7 +68,39 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
       {{ back.label }}
     </RouterLink>
 
-    <div v-if="isLoading" aria-busy="true" aria-label="Loading">
+    <form
+      v-if="spec.mode === 'create'"
+      novalidate
+      :aria-label="spec.header.title"
+      @submit.prevent="form?.submit()"
+    >
+      <PageHeader :title="spec.header.title" :subtitle="spec.header.subtitle" :actions="spec.header.actions" />
+
+      <section
+        v-for="section in spec.sections"
+        :key="section.id"
+        class="card record-section"
+        :aria-labelledby="`${spec.id}-${section.id}`"
+      >
+        <h2 :id="`${spec.id}-${section.id}`" class="section-label">{{ section.title }}</h2>
+        <p v-if="section.description" class="record-section__description">{{ section.description }}</p>
+        <div v-if="form" class="info-grid">
+          <FieldEditor
+            v-for="editor in section.fields"
+            :key="editor.field"
+            :definition="form.definitions[editor.field]"
+            :type="editor.type"
+            :variant="editor.variant"
+            :placeholder="editor.placeholder"
+            :model-value="String(form.draft[editor.field] ?? '')"
+            :error="form.errors[editor.field]"
+            @update:model-value="setField(form, editor, $event)"
+          />
+        </div>
+      </section>
+    </form>
+
+    <div v-else-if="isLoading" aria-busy="true" aria-label="Loading">
       <div class="shimmer" style="height:80px;border-radius:14px;margin-bottom:20px" />
       <div class="sk-grid">
         <div v-for="i in 5" :key="i" class="shimmer" style="height:72px;border-radius:12px" />
@@ -72,7 +114,7 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
       <RouterLink :to="back.to" class="btn-ghost" style="margin-top:4px">{{ back.label }}</RouterLink>
     </div>
 
-    <div v-else-if="isError || !record" class="alert alert--error" role="alert">
+    <div v-else-if="isError || record === undefined" class="alert alert--error" role="alert">
       Couldn't load this {{ noun }}.
       <button type="button" class="btn-ghost" @click="emit('retry')">Try again</button>
     </div>
@@ -84,46 +126,14 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
         :aria-label="editForm ? `Edit ${spec.header.title(record)}` : undefined"
         @submit.prevent="editForm?.submit()"
       >
-        <div class="page-header">
-          <div class="record-identity">
-            <RenderContent v-if="spec.header.media" :content="spec.header.media(record)" />
-            <div>
-              <div class="record-title-row">
-                <h1 class="page-title">{{ spec.header.title(record) }}</h1>
-                <span
-                  v-for="badge in spec.header.badges?.(record) ?? []"
-                  :key="badge.label"
-                  :class="['badge', BADGE_TONE_CLASS[badge.tone]]"
-                >{{ badge.label }}</span>
-              </div>
-              <p v-if="spec.header.subtitle?.(record)" class="page-subtitle">{{ spec.header.subtitle(record) }}</p>
-              <p v-if="spec.header.identifier?.(record)" class="record-identifier">{{ spec.header.identifier(record) }}</p>
-            </div>
-          </div>
-          <div v-if="visibleActions(record).length > 0" class="record-actions">
-            <template v-for="action in visibleActions(record)" :key="action.id">
-              <RouterLink
-                v-if="action.kind === 'link'"
-                :to="action.to(record)"
-                :replace="action.replace"
-                :class="ACTION_CLASS[action.intent]"
-              >{{ action.label }}</RouterLink>
-              <button
-                v-else-if="action.kind === 'submit'"
-                type="submit"
-                :class="ACTION_CLASS[action.intent]"
-                :disabled="action.isPending"
-              >{{ action.label }}</button>
-              <button
-                v-else
-                type="button"
-                :class="ACTION_CLASS[action.intent]"
-                :disabled="action.isPending"
-                @click="action.onClick"
-              >{{ action.label }}</button>
-            </template>
-          </div>
-        </div>
+        <PageHeader
+          :title="spec.header.title(record)"
+          :subtitle="spec.header.subtitle?.(record)"
+          :identifier="spec.header.identifier?.(record)"
+          :badges="spec.header.badges?.(record)"
+          :media="spec.header.media?.(record)"
+          :actions="visibleActions(spec, record)"
+        />
 
         <section v-if="editForm && spec.header.fields.length > 0" class="card record-section">
           <div class="info-grid">
@@ -133,9 +143,10 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
                 :definition="editForm.definitions[field.editor.field]"
                 :type="field.editor.type"
                 :variant="field.editor.variant"
+                :placeholder="field.editor.placeholder"
                 :model-value="String(editForm.draft[field.editor.field] ?? '')"
                 :error="editForm.errors[field.editor.field]"
-                @update:model-value="editForm.set(field.editor.field, $event as Draft[typeof field.editor.field])"
+                @update:model-value="setField(editForm, field.editor, $event)"
               />
               <dl v-else class="info-item">
                 <dt class="info-item__label">{{ field.label }}</dt>
@@ -158,7 +169,7 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
       </component>
 
       <section
-        v-for="section in visibleSections(record)"
+        v-for="section in visibleSections(spec, record)"
         :key="section.id"
         class="card record-section"
         :aria-labelledby="`${spec.id}-${section.id}`"
@@ -183,17 +194,6 @@ const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
 }
-
-.record-identity { display: flex; align-items: center; gap: 16px; }
-.record-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.record-identifier {
-  margin: 4px 0 0;
-  font-family: monospace;
-  font-size: 0.78rem;
-  letter-spacing: 0.05em;
-  color: var(--g400);
-}
-.record-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .record-section { margin-bottom: 20px; }
 .record-section:last-child { margin-bottom: 0; }

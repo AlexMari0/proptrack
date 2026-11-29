@@ -3,13 +3,12 @@ import { useRouter, type RouteLocationRaw } from 'vue-router'
 import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { isAxiosError } from 'axios'
 import { tenantService } from '@/services/tenantService'
-import type { UpdateTenantPayload } from '@/types/tenant'
 import { useDraft } from '@/ui/draft/useDraft'
 import { validateFields, type FieldErrors } from '@/ui/fields/fields'
 import { useMutationRunner } from '@/ui/mutation/useMutationRunner'
-import type { RecordForm } from '@/ui/record/recordSpec'
+import type { PageForm } from '@/ui/record/recordSpec'
 import { tenantKeys } from './queries'
-import { tenantDraftOf, tenantFields, type TenantDraft } from './tenantFields'
+import { tenantDraftOf, tenantFields, tenantPayloadOf, type TenantDraft } from './tenantFields'
 
 interface Options {
   /** Whether the page asks to edit the Tenant, as on `/tenants/:id/edit`. */
@@ -67,7 +66,7 @@ export function useTenantRecord(id: Ref<string>, { wantsEdit, enabled, listLocat
     { immediate: true },
   )
 
-  const form = computed<RecordForm<TenantDraft> | undefined>(() =>
+  const form = computed<PageForm<TenantDraft> | undefined>(() =>
     isEditing.value && draft.value
       ? {
           definitions: tenantFields,
@@ -99,7 +98,7 @@ export function useTenantRecord(id: Ref<string>, { wantsEdit, enabled, listLocat
       if (!target || !draft.value || saving.isPending.value) return
       errors.value = validateFields(tenantFields, draft.value)
       if (Object.keys(errors.value).length > 0) return
-      const payload = toUpdatePayload(draft.value)
+      const payload = tenantPayloadOf(draft.value)
       await saving.run({
         execute: async () => {
           const saved = (await tenantService.update(target.id, payload)).data
@@ -168,20 +167,5 @@ export function useTenantRecord(id: Ref<string>, { wantsEdit, enabled, listLocat
     reload: () => query.refetch(),
     edit,
     remove,
-  }
-}
-
-/**
- * The update request for `draft`: every field the user edits, trimmed.
- * An emptied field is sent empty, so clearing a value saves it cleared.
- */
-function toUpdatePayload(draft: TenantDraft): UpdateTenantPayload {
-  return {
-    name: draft.name.trim(),
-    email: draft.email.trim(),
-    phone: draft.phone.trim(),
-    id_card_number: draft.id_card_number.trim(),
-    emergency_contact_name: draft.emergency_contact_name.trim(),
-    emergency_contact_phone: draft.emergency_contact_phone.trim(),
   }
 }

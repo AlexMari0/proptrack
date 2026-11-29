@@ -1,5 +1,5 @@
 import type { FieldDefinitions } from '@/ui/fields/fields'
-import type { Tenant } from '@/types/tenant'
+import type { StoreTenantPayload, Tenant } from '@/types/tenant'
 
 /** The values of a Tenant a user writes, as a draft holds them. */
 export interface TenantDraft {
@@ -30,5 +30,33 @@ export function tenantDraftOf(tenant: Tenant): TenantDraft {
     id_card_number: tenant.id_card_number,
     emergency_contact_name: tenant.emergency_contact_name,
     emergency_contact_phone: tenant.emergency_contact_phone,
+  }
+}
+
+/** The draft a new Tenant starts from. */
+export function newTenantDraft(): TenantDraft {
+  return {
+    name: '',
+    email: '',
+    phone: '',
+    id_card_number: '',
+    emergency_contact_name: '',
+    emergency_contact_phone: '',
+  }
+}
+
+/**
+ * The create or update request for `draft`: every field the user writes,
+ * trimmed. An emptied field is sent empty, so clearing a value saves it
+ * cleared.
+ */
+export function tenantPayloadOf(draft: TenantDraft): StoreTenantPayload {
+  return {
+    name: draft.name.trim(),
+    email: draft.email.trim(),
+    phone: draft.phone.trim(),
+    id_card_number: draft.id_card_number.trim(),
+    emergency_contact_name: draft.emergency_contact_name.trim(),
+    emergency_contact_phone: draft.emergency_contact_phone.trim(),
   }
 }
