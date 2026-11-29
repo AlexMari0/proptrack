@@ -1,18 +1,23 @@
-<script setup lang="ts" generic="Rec">
+<script setup lang="ts" generic="Rec, Draft">
 import { computed } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { BADGE_TONE_CLASS } from '../display'
 import DisplayValue from '../DisplayValue.vue'
+import FieldEditor from '../fields/FieldEditor.vue'
 import { RenderContent } from '../RenderContent'
-import type { RecordFieldSpec, RecordSpec } from './recordSpec'
+import type { RecordActionSpec, RecordFieldSpec, RecordForm, RecordSpec } from './recordSpec'
 
 /**
  * Renders a record spec for `record`, with distinct loading, load-error and
- * not-found states while there is no record to show.
+ * not-found states while there is no record to show. In edit mode the
+ * header and main fields are a form over `form`'s draft, submitted by the
+ * spec's submit action.
  */
 const props = defineProps<{
-  spec: RecordSpec<Rec>
+  spec: RecordSpec<Rec, Draft>
   record: Rec | undefined
+  /** The draft being edited; required in edit mode. */
+  form?: RecordForm<Draft>
   isLoading: boolean
   isError: boolean
   isNotFound: boolean
@@ -33,8 +38,16 @@ function visibleSections(record: Rec) {
   return props.spec.sections.filter((section) => section.visible?.(record) ?? true)
 }
 
-function fieldClass(field: RecordFieldSpec<Rec>): string | undefined {
-  return field.type === 'text' && field.variant ? `field--${field.variant}` : undefined
+const editForm = computed(() => (props.spec.mode === 'edit' ? props.form : undefined))
+
+function fieldClass(field: RecordFieldSpec<Rec, Draft>): string | undefined {
+  return 'type' in field && field.type === 'text' && field.variant ? `field--${field.variant}` : undefined
+}
+
+const ACTION_CLASS: Record<RecordActionSpec<Rec>['intent'], string> = {
+  primary: 'btn-primary',
+  neutral: 'btn-ghost',
+  destructive: 'btn-danger',
 }
 </script>
 
@@ -65,48 +78,84 @@ function fieldClass(field: RecordFieldSpec<Rec>): string | undefined {
     </div>
 
     <div v-else>
-      <div class="page-header">
-        <div class="record-identity">
-          <RenderContent v-if="spec.header.media" :content="spec.header.media(record)" />
-          <div>
-            <div class="record-title-row">
-              <h1 class="page-title">{{ spec.header.title(record) }}</h1>
-              <span
-                v-for="badge in spec.header.badges?.(record) ?? []"
-                :key="badge.label"
-                :class="['badge', BADGE_TONE_CLASS[badge.tone]]"
-              >{{ badge.label }}</span>
+      <component
+        :is="editForm ? 'form' : 'div'"
+        :novalidate="editForm ? true : undefined"
+        :aria-label="editForm ? `Edit ${spec.header.title(record)}` : undefined"
+        @submit.prevent="editForm?.submit()"
+      >
+        <div class="page-header">
+          <div class="record-identity">
+            <RenderContent v-if="spec.header.media" :content="spec.header.media(record)" />
+            <div>
+              <div class="record-title-row">
+                <h1 class="page-title">{{ spec.header.title(record) }}</h1>
+                <span
+                  v-for="badge in spec.header.badges?.(record) ?? []"
+                  :key="badge.label"
+                  :class="['badge', BADGE_TONE_CLASS[badge.tone]]"
+                >{{ badge.label }}</span>
+              </div>
+              <p v-if="spec.header.subtitle?.(record)" class="page-subtitle">{{ spec.header.subtitle(record) }}</p>
+              <p v-if="spec.header.identifier?.(record)" class="record-identifier">{{ spec.header.identifier(record) }}</p>
             </div>
-            <p v-if="spec.header.subtitle?.(record)" class="page-subtitle">{{ spec.header.subtitle(record) }}</p>
-            <p v-if="spec.header.identifier?.(record)" class="record-identifier">{{ spec.header.identifier(record) }}</p>
+          </div>
+          <div v-if="visibleActions(record).length > 0" class="record-actions">
+            <template v-for="action in visibleActions(record)" :key="action.id">
+              <RouterLink
+                v-if="action.kind === 'link'"
+                :to="action.to(record)"
+                :replace="action.replace"
+                :class="ACTION_CLASS[action.intent]"
+              >{{ action.label }}</RouterLink>
+              <button
+                v-else-if="action.kind === 'submit'"
+                type="submit"
+                :class="ACTION_CLASS[action.intent]"
+                :disabled="action.isPending"
+              >{{ action.label }}</button>
+              <button
+                v-else
+                type="button"
+                :class="ACTION_CLASS[action.intent]"
+                :disabled="action.isPending"
+                @click="action.onClick"
+              >{{ action.label }}</button>
+            </template>
           </div>
         </div>
-        <div v-if="visibleActions(record).length > 0" class="record-actions">
-          <template v-for="action in visibleActions(record)" :key="action.id">
-            <RouterLink
-              v-if="action.kind === 'link'"
-              :to="action.to(record)"
-              :class="action.intent === 'destructive' ? 'btn-danger' : 'btn-ghost'"
-            >{{ action.label }}</RouterLink>
-            <button
-              v-else
-              type="button"
-              :class="action.intent === 'destructive' ? 'btn-danger' : 'btn-ghost'"
-              :disabled="action.isPending"
-              @click="action.onClick"
-            >{{ action.label }}</button>
-          </template>
-        </div>
-      </div>
 
-      <section v-if="spec.header.fields.length > 0" class="card record-section">
-        <dl class="info-grid">
-          <div v-for="field in spec.header.fields" :key="field.id" class="info-item">
-            <dt class="info-item__label">{{ field.label }}</dt>
-            <dd :class="['info-item__value', fieldClass(field)]"><DisplayValue :display="field" :row="record" /></dd>
+        <section v-if="editForm && spec.header.fields.length > 0" class="card record-section">
+          <div class="info-grid">
+            <template v-for="field in spec.header.fields" :key="field.id">
+              <FieldEditor
+                v-if="'editor' in field"
+                :definition="editForm.definitions[field.editor.field]"
+                :type="field.editor.type"
+                :variant="field.editor.variant"
+                :model-value="String(editForm.draft[field.editor.field] ?? '')"
+                :error="editForm.errors[field.editor.field]"
+                @update:model-value="editForm.set(field.editor.field, $event as Draft[typeof field.editor.field])"
+              />
+              <dl v-else class="info-item">
+                <dt class="info-item__label">{{ field.label }}</dt>
+                <dd :class="['info-item__value', fieldClass(field)]"><DisplayValue :display="field" :row="record" /></dd>
+              </dl>
+            </template>
           </div>
-        </dl>
-      </section>
+        </section>
+
+        <section v-else-if="spec.header.fields.length > 0" class="card record-section">
+          <dl class="info-grid">
+            <template v-for="field in spec.header.fields" :key="field.id">
+              <div v-if="!('editor' in field)" class="info-item">
+                <dt class="info-item__label">{{ field.label }}</dt>
+                <dd :class="['info-item__value', fieldClass(field)]"><DisplayValue :display="field" :row="record" /></dd>
+              </div>
+            </template>
+          </dl>
+        </section>
+      </component>
 
       <section
         v-for="section in visibleSections(record)"
@@ -157,7 +206,7 @@ function fieldClass(field: RecordFieldSpec<Rec>): string | undefined {
   margin: 12px 0 0;
 }
 .record-section > .info-grid:first-child { margin-top: 0; }
-.info-item { display: flex; flex-direction: column; gap: 3px; }
+.info-item { display: flex; flex-direction: column; gap: 3px; margin: 0; }
 .info-item__label {
   font-size: 0.7rem;
   font-weight: 600;

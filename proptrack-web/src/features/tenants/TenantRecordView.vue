@@ -4,6 +4,8 @@ import { useRoute } from 'vue-router'
 import { R } from '@/permissions/registry'
 import { useResourcePermissions } from '@/permissions/useResourcePermissions'
 import ConfirmDialog from '@/ui/ConfirmDialog.vue'
+import UnsavedChangesDialog from '@/ui/guard/UnsavedChangesDialog.vue'
+import { useUnsavedChangesGuard } from '@/ui/guard/useUnsavedChangesGuard'
 import NoAccessState from '@/ui/NoAccessState.vue'
 import DetailPage from '@/ui/record/DetailPage.vue'
 import { useListReturn } from '@/ui/record/useListReturn'
@@ -20,11 +22,18 @@ const { isLoading: permissionsLoading, allowed } = useResourcePermissions({
 })
 
 const listLocation = useListReturn('tenants')
-const record = useTenantRecord(id, { enabled: computed(() => allowed.value.list), listLocation })
+const record = useTenantRecord(id, {
+  wantsEdit: computed(() => route.name === 'tenant-edit'),
+  enabled: computed(() => allowed.value.list),
+  listLocation,
+})
+const unsavedChanges = useUnsavedChangesGuard(record.edit.isChanged)
 
 const spec = computed(() =>
   tenantRecordSpec({
+    mode: record.edit.form.value ? 'edit' : 'view',
     remove: { isPending: record.remove.isPending.value, ask: record.remove.ask },
+    edit: { isPending: record.edit.isPending.value, discard: record.edit.discard },
     sees: { contracts: allowed.value.contracts, invoices: allowed.value.invoices },
   }),
 )
@@ -39,6 +48,7 @@ const spec = computed(() =>
     <DetailPage
       :spec="spec"
       :record="record.tenant.value"
+      :form="record.edit.form.value"
       :is-loading="record.isLoading.value"
       :is-error="record.isError.value"
       :is-not-found="record.isNotFound.value"
@@ -57,5 +67,7 @@ const spec = computed(() =>
       @confirm="record.remove.confirm()"
       @cancel="record.remove.cancel()"
     />
+
+    <UnsavedChangesDialog :guard="unsavedChanges" />
   </template>
 </template>
