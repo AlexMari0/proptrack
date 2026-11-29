@@ -26,7 +26,7 @@ class TicketStatusUpdated implements ShouldBroadcast
     public function __construct(Ticket $ticket)
     {
         $ticket->loadMissing(['property', 'submittedBy', 'assignedTo', 'comments']);
-        $this->ticket = (new TicketResource($ticket))->resolve();
+        $this->ticket = (new TicketResource($ticket))->toBroadcast();
     }
 
     /**

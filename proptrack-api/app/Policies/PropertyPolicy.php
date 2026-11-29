@@ -40,11 +40,13 @@ class PropertyPolicy
     }
 
     /**
-     * Determine whether the user can delete the model.
+     * Its Owner or an admin can delete a property, but only one that has never
+     * had a Contract: deleting would erase its billing history (ADR 0004).
      */
     public function delete(User $user, Property $property): bool
     {
-        return $user->id === $property->owner_id || $user->hasRole('admin');
+        return ($user->id === $property->owner_id || $user->hasRole('admin'))
+            && ! $property->contracts()->exists();
     }
 
     /**

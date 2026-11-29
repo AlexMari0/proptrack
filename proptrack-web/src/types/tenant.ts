@@ -11,6 +11,8 @@ export interface Tenant {
   active_contract: ActiveContract | null
   created_at: string
   updated_at: string
+  /** What the current user may do with this Tenant (ADR 0003). */
+  can: { update: boolean; delete: boolean }
 }
 
 // Placeholder — will be fully typed in Phase 2.3
