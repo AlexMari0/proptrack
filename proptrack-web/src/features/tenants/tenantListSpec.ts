@@ -3,12 +3,7 @@ import type { Tenant } from '@/types/tenant'
 import { R } from '@/permissions/registry'
 import type { ListSpec } from '@/ui/list/listSpec'
 import TenantNameCell from './TenantNameCell.vue'
-
-/** A KTP number with its middle eight digits hidden. */
-export function maskKtp(ktp: string): string {
-  if (!ktp || ktp.length !== 16) return ktp
-  return `${ktp.slice(0, 4)} **** **** ${ktp.slice(12)}`
-}
+import { contractStatusBadge, maskKtp } from './tenantPresentation'
 
 /**
  * What the Tenants list shows. The list renders only for users who may list
@@ -27,8 +22,7 @@ export const tenantListSpec: ListSpec<Tenant> = {
       label: 'Contract',
       width: '10%',
       type: 'badge',
-      accessor: (tenant) =>
-        tenant.active_contract ? { label: 'Active', tone: 'positive' } : { label: 'No contract', tone: 'neutral' },
+      accessor: contractStatusBadge,
     },
     { id: 'created_at', label: 'Added', width: '8%', type: 'date', accessor: (tenant) => tenant.created_at },
   ],

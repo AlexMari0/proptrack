@@ -1,8 +1,8 @@
 <script setup lang="ts" generic="Row">
-import { computed, type FunctionalComponent, type VNodeChild } from 'vue'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import type { ListActionSpec, ListColumn, ListSpec } from './listSpec'
-import { EMPTY_VALUE, formatDate, formatNumber } from '../format'
+import type { ListActionSpec, ListSpec } from './listSpec'
+import DisplayValue from '../DisplayValue.vue'
 
 /**
  * Renders a list spec's rows: columns in spec order, row actions the user may
@@ -28,10 +28,6 @@ defineSlots<{
 
 const router = useRouter()
 
-/** Renders a custom column's content. */
-const CustomCell: FunctionalComponent<{ content: VNodeChild }> = (cell) => cell.content
-
-const TONE_CLASS = { positive: 'badge--green', negative: 'badge--red', warning: 'badge--amber', neutral: 'badge--gray' }
 const ACTION_LABEL = { view: 'View', edit: 'Edit' }
 
 function rowActions(row: Row): ListActionSpec<Row>[] {
@@ -45,20 +41,6 @@ function openRow(row: Row) {
   if (view) router.push(view.to(row))
 }
 
-function cellText(column: ListColumn<Row>, row: Row): string {
-  switch (column.type) {
-    case 'text': return column.accessor(row) || EMPTY_VALUE
-    case 'number': {
-      const value = column.accessor(row)
-      return value == null ? EMPTY_VALUE : formatNumber(value, column.format)
-    }
-    case 'date': {
-      const value = column.accessor(row)
-      return value ? formatDate(value) : EMPTY_VALUE
-    }
-    default: return ''
-  }
-}
 </script>
 
 <template>
@@ -102,12 +84,7 @@ function cellText(column: ListColumn<Row>, row: Row): string {
           @click="openRow(row)"
         >
           <td v-for="column in spec.columns" :key="column.id" :class="column.type === 'text' && column.variant ? `cell--${column.variant}` : `cell--${column.type}`">
-            <CustomCell v-if="column.type === 'custom'" :content="column.render(row)" />
-            <template v-else-if="column.type === 'badge'">
-              <span v-if="column.accessor(row)" :class="['badge', TONE_CLASS[column.accessor(row)!.tone]]">{{ column.accessor(row)!.label }}</span>
-              <template v-else>{{ EMPTY_VALUE }}</template>
-            </template>
-            <template v-else>{{ cellText(column, row) }}</template>
+            <DisplayValue :display="column" :row="row" />
           </td>
           <td v-if="showActions" class="actions-cell">
             <div class="row-actions">

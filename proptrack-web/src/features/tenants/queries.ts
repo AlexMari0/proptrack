@@ -4,4 +4,5 @@ import type { TenantFilters } from '@/types/tenant'
 export const tenantKeys = {
   all: ['tenants'] as const,
   list: (filters: Partial<TenantFilters>) => ['tenants', 'list', filters] as const,
+  detail: (id: string) => ['tenants', 'detail', id] as const,
 }

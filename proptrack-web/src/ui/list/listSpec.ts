@@ -1,5 +1,7 @@
-import type { VNodeChild } from 'vue'
 import type { RouteLocationRaw } from 'vue-router'
+import type { ValueDisplay } from '../display'
+
+export type { Badge, BadgeTone } from '../display'
 
 /**
  * A list spec declares what a resource list shows: its columns, filters,
@@ -26,13 +28,6 @@ export interface EmptyText {
   text: string
 }
 
-export type BadgeTone = 'positive' | 'negative' | 'warning' | 'neutral'
-
-export interface Badge {
-  label: string
-  tone: BadgeTone
-}
-
 interface ColumnBase {
   id: string
   label: string
@@ -40,18 +35,7 @@ interface ColumnBase {
   width?: string
 }
 
-export type ListColumn<Row> = ColumnBase &
-  (
-    | { type: 'text'; accessor: (row: Row) => string | null | undefined; variant?: 'strong' | 'muted' | 'mono' }
-    | {
-        type: 'number'
-        format: 'integer' | 'decimal' | 'currency'
-        accessor: (row: Row) => number | null | undefined
-      }
-    | { type: 'date'; accessor: (row: Row) => string | null | undefined }
-    | { type: 'badge'; accessor: (row: Row) => Badge | null }
-    | { type: 'custom'; render: (row: Row) => VNodeChild }
-  )
+export type ListColumn<Row> = ColumnBase & ValueDisplay<Row>
 
 /** A filter kept in the URL under `id`. The option with value `''` means no filter. */
 export interface ListFilterSpec {
