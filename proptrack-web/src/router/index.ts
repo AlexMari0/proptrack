@@ -96,7 +96,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/tenants/:id/edit',
         name: 'tenant-edit',
-        component: () => import('@/pages/tenants/TenantFormPage.vue'),
+        component: () => import('@/features/tenants/TenantRecordView.vue'),
         meta: { requiresAuth: true },
       },
       // ─── Contracts ────────────────────────────────────────────────────────────

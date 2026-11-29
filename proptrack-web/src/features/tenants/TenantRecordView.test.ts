@@ -1,25 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { apiUrl, server } from '@/test/server'
+import { serveTenant } from '@/test/tenantApi'
 import { aTenant, aTenantList, anInvoice, anInvoiceList, anOwner } from '@/test/fixtures'
 import { mountAt, settle } from '@/test/mountAt'
 import type { Tenant } from '@/types/tenant'
 import { flushPromises } from '@vue/test-utils'
-
-/** Serves each Tenant from the fake record endpoint, and an empty Invoice list for any Tenant. */
-function serveTenant(...tenants: Tenant[]) {
-  server.use(
-    http.get(apiUrl('/api/v1/tenants/:id'), ({ params }) => {
-      const tenant = tenants.find((t) => t.id === params.id)
-      return tenant
-        ? HttpResponse.json({ data: tenant, message: 'Success' })
-        : HttpResponse.json({ message: 'Not found' }, { status: 404 })
-    }),
-    http.get(apiUrl('/api/v1/invoices'), () =>
-      HttpResponse.json({ data: [], meta: { current_page: 1, last_page: 1, per_page: 20, total: 0 }, message: 'OK' }),
-    ),
-  )
-}
+import { button, confirmDialog, deferred, dialogButton, field, section, toasts } from '@/test/view'
 
 /** Serves the Tenants list endpoint. */
 function serveList(tenants: () => Tenant[]) {
@@ -369,47 +356,3 @@ describe('Tenant record page states', () => {
   })
 })
 
-/** The value a record page shows for the field labelled `label`. */
-function field(view: View, label: string): string {
-  const term = view.findAll('dt').find((dt) => dt.text() === label)
-  if (!term) throw new Error(`No field labelled "${label}"`)
-  return (term.element.nextElementSibling as HTMLElement).textContent!.trim()
-}
-
-/** A promise to resolve later, for holding a response back. */
-function deferred() {
-  let resolve!: () => void
-  const promise = new Promise<void>((done) => { resolve = done })
-  return { promise, resolve }
-}
-
-type View = Awaited<ReturnType<typeof mountAt>>
-
-/** The page's section headed `title`. */
-function section(view: View, title: string) {
-  const found = view.findAll('section').find((s) => s.find('h2').exists() && s.find('h2').text() === title)
-  if (!found) throw new Error(`No section headed "${title}"`)
-  return found
-}
-
-/** The page's button labelled `label`, if it shows one. */
-function button(view: View, label: string) {
-  return view.findAll('button').find((b) => b.text() === label)
-}
-
-/** The open confirmation dialog, which renders over the page at the end of the document. */
-function confirmDialog(): HTMLElement | null {
-  return document.querySelector('[role="alertdialog"]')
-}
-
-/** The open confirmation dialog's button labelled `label`. */
-function dialogButton(label: string): HTMLButtonElement {
-  const found = [...(confirmDialog()?.querySelectorAll('button') ?? [])].find((b) => b.textContent?.trim() === label)
-  if (!found) throw new Error(`No dialog button labelled "${label}"`)
-  return found
-}
-
-/** The text of each toast on screen. */
-function toasts(view: View): string[] {
-  return view.findAll('.toast .toast__title').map((title) => title.text())
-}

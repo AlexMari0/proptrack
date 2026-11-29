@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
 import { useToasts } from '../toast/toasts'
 import { useMutationRunner } from './useMutationRunner'
@@ -10,6 +11,18 @@ function heldWrite<T>() {
   let reject!: (error: unknown) => void
   const execute = vi.fn(() => new Promise<T>((done, fail) => { resolve = done; reject = fail }))
   return { execute, resolve: (value: T) => resolve(value), reject: (error: unknown) => reject(error) }
+}
+
+/** The error axios throws for a 422 response with Laravel's validation body. */
+function validationError(errors: Record<string, string[]>) {
+  const response = {
+    status: 422,
+    statusText: 'Unprocessable Content',
+    data: { message: 'The given data was invalid.', errors },
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  } as AxiosResponse
+  return new AxiosError('Request failed with status code 422', 'ERR_BAD_REQUEST', response.config, undefined, response)
 }
 
 /** Runs `setup` in an effect scope, as a component's setup would. */
@@ -122,6 +135,69 @@ describe('useMutationRunner', () => {
     await run
 
     expect(onSuccess).not.toHaveBeenCalled()
+    expect(useToasts().toasts).toEqual([])
+  })
+
+  it("hands a 422 response's field errors to the form, with one check-the-form toast", async () => {
+    const { result: runner } = inScope(() => useMutationRunner())
+    const onFieldErrors = vi.fn(() => true)
+
+    await runner.run({
+      execute: async () => {
+        throw validationError({
+          email: ['The email has already been taken.', 'The email must be valid.'],
+          phone: ['The phone may not be greater than 20 characters.'],
+        })
+      },
+      onFieldErrors,
+      failure: 'Could not save',
+    })
+
+    expect(onFieldErrors).toHaveBeenCalledWith({
+      email: 'The email has already been taken.',
+      phone: 'The phone may not be greater than 20 characters.',
+    })
+    expect(useToasts().toasts).toEqual([
+      expect.objectContaining({ tone: 'error', title: 'Check the form: some fields need changing.' }),
+    ])
+  })
+
+  it('shows the failure toast for a 422 response whose fields the form does not show', async () => {
+    const { result: runner } = inScope(() => useMutationRunner())
+
+    await runner.run({
+      execute: async () => { throw validationError({ portfolio_id: ['The portfolio is invalid.'] }) },
+      onFieldErrors: () => false,
+      failure: (error) => `Could not save: ${(error as { response: { data: { message: string } } }).response.data.message}`,
+    })
+
+    expect(useToasts().toasts).toEqual([
+      expect.objectContaining({ tone: 'error', title: 'Could not save: The given data was invalid.' }),
+    ])
+  })
+
+  it('shows the failure toast for a 422 response when the write has no form', async () => {
+    const { result: runner } = inScope(() => useMutationRunner())
+
+    await runner.run({
+      execute: async () => { throw validationError({ email: ['The email has already been taken.'] }) },
+      failure: 'Could not save',
+    })
+
+    expect(useToasts().toasts).toEqual([expect.objectContaining({ tone: 'error', title: 'Could not save' })])
+  })
+
+  it('ignores field errors that arrive after it was reset', async () => {
+    const { result: runner } = inScope(() => useMutationRunner())
+    const stale = heldWrite<string>()
+    const onFieldErrors = vi.fn()
+
+    const staleRun = runner.run({ execute: stale.execute, onFieldErrors, failure: 'Failed' })
+    runner.reset()
+    stale.reject(validationError({ email: ['The email has already been taken.'] }))
+    await staleRun
+
+    expect(onFieldErrors).not.toHaveBeenCalled()
     expect(useToasts().toasts).toEqual([])
   })
 })
