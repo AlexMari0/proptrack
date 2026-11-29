@@ -9,7 +9,7 @@ import type { FieldDefinitions, FieldErrors } from '../fields/fields'
  * fields), then its sections. `DetailPage` renders it.
  *
  * In `edit` mode, fields declared with an `editor` edit the page's draft
- * (`RecordForm`) in place, and a `submit` action saves it.
+ * (`PageForm`) in place, and a `submit` action saves it.
  */
 export interface RecordSpec<Rec, Draft = never> {
   id: string
@@ -39,10 +39,11 @@ export interface FieldEditorSpec<Draft> {
   field: keyof Draft & string
   type: 'text' | 'email' | 'tel'
   variant?: 'mono'
+  placeholder?: string
 }
 
-/** The draft an edit-mode page edits, with its field definitions and errors. */
-export interface RecordForm<Draft> {
+/** The draft a create or edit page edits, with its field definitions and errors. */
+export interface PageForm<Draft> {
   definitions: FieldDefinitions<Draft>
   draft: Draft
   errors: FieldErrors<Draft>
@@ -51,14 +52,25 @@ export interface RecordForm<Draft> {
 }
 
 /**
- * An action on the record. A link opens another page, in place of this one
- * when `replace`; a button runs `onClick`; a submit button submits the
+ * An action on a page's header. A link opens another page, in place of this
+ * one when `replace`; a button runs `onClick`; a submit button submits the
  * page's form. Buttons are disabled while `isPending`.
  */
-export type RecordActionSpec<Rec> = {
+export type PageActionSpec = {
   id: string
   label: string
   intent: 'primary' | 'neutral' | 'destructive'
+} & (
+  | { kind: 'link'; to: RouteLocationRaw; replace?: boolean }
+  | { kind: 'button'; onClick: () => void; isPending?: boolean }
+  | { kind: 'submit'; isPending?: boolean }
+)
+
+/** An action on the record: a page action, shown where it applies to the record. */
+export type RecordActionSpec<Rec> = {
+  id: string
+  label: string
+  intent: PageActionSpec['intent']
   /** Whether the action applies to this record, for example `record.can.delete`. */
   visible: (record: Rec) => boolean
 } & (

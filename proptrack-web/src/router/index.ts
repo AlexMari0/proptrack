@@ -84,7 +84,7 @@ export function createAppRouter(history: RouterHistory) {
       {
         path: '/tenants/new',
         name: 'tenant-new',
-        component: () => import('@/pages/tenants/TenantFormPage.vue'),
+        component: () => import('@/features/tenants/TenantCreateView.vue'),
         meta: { requiresAuth: true },
       },
       {

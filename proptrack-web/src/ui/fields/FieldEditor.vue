@@ -13,6 +13,7 @@ const props = defineProps<{
   modelValue: string
   error?: string
   variant?: 'mono'
+  placeholder?: string
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
@@ -34,6 +35,7 @@ const inputMode = format?.type === 'digits' ? 'numeric' : undefined
       :id="id"
       :value="modelValue"
       :type="type"
+      :placeholder="placeholder"
       :inputmode="inputMode"
       :maxlength="maxLength"
       :required="definition.required"

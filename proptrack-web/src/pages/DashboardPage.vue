@@ -7,7 +7,11 @@ import { useContract } from '@/composables/useContract'
 import { useInvoice } from '@/composables/useInvoice'
 import { useTicket } from '@/composables/useTicket'
 import { useReport } from '@/composables/useReport'
-import { useTenant } from '@/composables/useTenant'
+import { useQuery } from '@tanstack/vue-query'
+import { tenantService } from '@/services/tenantService'
+import { tenantKeys } from '@/features/tenants/queries'
+import { R } from '@/permissions/registry'
+import { useResourcePermissions } from '@/permissions/useResourcePermissions'
 import { useNotification } from '@/composables/useNotification'
 import type { Map as LeafletMap } from 'leaflet'
 import { invoiceStatusLabel, invoiceStatusTone, isOverdue, isPaid, type InvoiceStatusTone } from '@/utils/invoiceStatus'
@@ -30,7 +34,6 @@ const { authStore, fetchProfile } = useAuth()
 const router = useRouter()
 
 const { fetchProperties, properties } = useProperty()
-const { fetchTenants, tenants } = useTenant()
 const { fetchContracts, contracts, downloadDocument: downloadContractDocument } = useContract()
 const { fetchInvoices, invoices, downloadDocument: downloadInvoiceDocument } = useInvoice()
 const { fetchTickets, tickets } = useTicket()
@@ -46,6 +49,14 @@ const isOwnerOrAdmin = computed(() =>
 )
 const isAgent = computed(() => authStore.user?.roles?.includes('agent'))
 const isTenant = computed(() => authStore.user?.roles?.includes('tenant'))
+
+const { allowed } = useResourcePermissions({ listTenants: R.tenants.viewAny })
+const tenantsQuery = useQuery({
+  queryKey: tenantKeys.list({}),
+  queryFn: () => tenantService.list(),
+  enabled: computed(() => allowed.value.listTenants),
+})
+const tenants = computed(() => tenantsQuery.data.value?.data ?? [])
 
 const activeContracts = computed(() => contracts.value.filter(c => c.status === 'active'))
 
@@ -176,7 +187,6 @@ onMounted(async () => {
     if (isOwnerOrAdmin.value) {
       fetches.push(
         fetchProperties(),
-        fetchTenants(),
         fetchContracts(),
         fetchInvoices(),
         fetchTickets(),
